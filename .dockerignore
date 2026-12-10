@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!.dockerignore
+!requirements.runtime.txt
+!requirements.dev.txt
+!Dockerfile.cu11
+!requirements.cu11.runtime.txt
+!requirements.cu11.dev.txt
+!smoke.py

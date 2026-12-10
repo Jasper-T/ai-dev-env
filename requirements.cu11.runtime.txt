@@ -1,0 +1,22 @@
+# Linux x86_64, Python 3.12, CUDA 11.8 and cuDNN 8
+
+# PyPI CUDA 11 build, matching the ai-inference onnx-gpu-cu11 extra.
+onnxruntime-gpu @ https://files.pythonhosted.org/packages/a3/81/c364ca9c0b2260a38c7bc026b8a74e6bb8caa9e4fcc9f20438558b942b0f/onnxruntime_gpu-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl#sha256=87d1884523f485f40d3a126677a9f93fc15569dd817fc753ee7fc519142a4425
+tensorrt-cu11==10.0.1
+tensorrt-cu11-bindings @ https://pypi.nvidia.cn/tensorrt-cu11-bindings/tensorrt_cu11_bindings-10.0.1-cp312-none-manylinux_2_17_x86_64.whl#sha256=8707da5b462fd9aabf5b58b4fffd9825f09a7594d75358633df108d7c4313468
+tensorrt-cu11-libs @ https://pypi.nvidia.cn/tensorrt-cu11-libs/tensorrt_cu11_libs-10.0.1-py2.py3-none-manylinux_2_17_x86_64.whl#sha256=791996355960743c0140dcb9ec741fd5917bec5ac93619a50968cb52b09458b0
+cuda-bindings==11.8.7
+cuda-pathfinder==1.9.1
+
+# Numeric and image processing
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+pillow>=10,<13
+
+# HTTP service
+fastapi[standard]>=0.115,<1
+
+# Configuration, validation and logging
+loguru~=0.7.3
+pydantic>=2.0.2,<3
+pyyaml>=6.0.1,<7

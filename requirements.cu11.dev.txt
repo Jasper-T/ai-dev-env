@@ -1,0 +1,44 @@
+# Development packages on top of requirements.cu11.runtime.txt
+
+# Train and evaluate. This pair uses cuDNN 8 with CUDA 11.8.
+torch==2.3.1+cu118
+torchvision==0.18.1+cu118
+ultralytics-opencv-headless
+albumentations
+faster-coco-eval
+pycocotools
+scikit-learn
+
+# Experiment tracking and tuning
+wandb
+comet-ml
+tensorboard
+ray[tune]
+optuna
+
+# Model export. ORT 1.18 supports IR 10 and opset 21.
+onnx==1.16.2
+onnxsim
+onnxslim
+onnxscript
+
+# Data analysis and notebooks
+pandas
+scipy
+tqdm
+jupyterlab
+
+# gRPC tools
+grpcio
+grpcio-tools
+grpcio-health-checking
+grpcio-reflection
+
+# Application configuration
+pydantic-settings
+
+# Testing, debugging and publishing
+pytest>=8,<10
+ruff==0.16.10
+debugpy==1.8.22
+twine>=6.1,<8
