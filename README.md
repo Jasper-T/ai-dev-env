@@ -67,7 +67,7 @@ docker exec -i ai-dev-cu11 python - --cuda 11.8 < "$AI_DEV_ENV/smoke.py"
 | TensorRT 和 `trtexec` | 10.0.1（CUDA 11.8 APT 包版本为 `10.0.1.6-1+cuda11.8`） |
 | HTTP 服务 | `fastapi[standard]` |
 
-CUDA 11 的 `runtime` 阶段安装 `requirements.cu11.runtime.txt` 并注册 TensorRT 动态库，`devel` 阶段安装匹配的 `trtexec`，在已安装版本的约束下解析 `requirements.cu11.dev.txt`，并将带哈希的结果保存在 `/opt/pylock.ai-dev-env.toml`。开发镜像沿用 CUDA 12 的通用 Linux 调试工具、`gh`、`grpcurl`、Node.js 和编码 CLI，并使用 NVIDIA 为 CUDA 11.8 打包的 Nsight Systems 2022.4.2。
+CUDA 11 的 `runtime` 阶段安装 `requirements.cu11.runtime.txt` 并注册 TensorRT 动态库，同时安装匹配的 `trtexec`。`devel` 阶段在已安装版本的约束下解析 `requirements.cu11.dev.txt`，并将带哈希的结果保存在 `/opt/pylock.ai-dev-env.toml`。开发镜像沿用 CUDA 12 的通用 Linux 调试工具、`gh`、`grpcurl`、Node.js 和编码 CLI，并使用 NVIDIA 为 CUDA 11.8 打包的 Nsight Systems 2022.4.2。
 
 GPU 验收需要 Linux amd64 NVIDIA 主机、NVIDIA Container Toolkit，以及满足 CUDA 11.8 和 TensorRT 10.0.1 要求的驱动和 GPU。以下检查分别用 ORT 的 CUDA 和 TensorRT 执行 `Relu`，另外执行 PyTorch CUDA 张量运算。ORT 检查禁用 CPU 回退并确认输出位于 CUDA 设备。
 
@@ -95,7 +95,7 @@ docker exec -i ai-dev-cu11-gpu python - --cuda 11.8 --gpu < "$AI_DEV_ENV/smoke.p
 
 两个 Dockerfile 使用相同的阶段和检查顺序。CUDA 12 使用同一验收脚本，将 `--cuda` 设为 `12.9`。
 
-`requirements.runtime.txt` 固定推理、CUDA 和图像处理依赖的版本，TensorRT 的官方 wheel 使用直链。HTTP 服务使用 `fastapi[standard]`，由 FastAPI 的可选依赖组引入 Uvicorn、表单解析和 HTTP 客户端。配置、校验和日志的直接依赖允许在当前小版本内更新，uv 会根据上游约束安装间接依赖并检查兼容性。修改依赖后，对两个镜像重新构建和验收。TensorRT 版本也决定 `devel` 使用的 `trtexec` APT 包版本。
+`requirements.runtime.txt` 固定推理、CUDA 和图像处理依赖的版本，TensorRT 的官方 wheel 使用直链。HTTP 服务使用 `fastapi[standard]`，由 FastAPI 的可选依赖组引入 Uvicorn、表单解析和 HTTP 客户端。配置、校验和日志的直接依赖允许在当前小版本内更新，uv 会根据上游约束安装间接依赖并检查兼容性。修改依赖后，对两个镜像重新构建和验收。两个 CUDA 版本都在 `runtime` 阶段从匹配 TensorRT 版本的 `libnvinfer-bin` 包中仅提取 `trtexec`，复用 wheel 提供的动态库。`devel` 直接继承该工具。
 
 `requirements.dev.txt` 按训练、导出、测试等用途声明 `devel` 新增的依赖。Dockerfile 以已安装的运行版本为约束，沿用固定的时间截止点解析开发依赖，将带哈希的解析结果写入开发镜像的 `/opt/pylock.ai-dev-env.toml`。Ubuntu APT 和未固定版本的 npm 工具由各自的软件源解析。
 

@@ -55,6 +55,17 @@ CDLL("libnvinfer.so.10")
 assert {"CUDAExecutionProvider", "TensorrtExecutionProvider"} <= set(ort.get_available_providers())
 PYTHON
 
+# Extract only trtexec and reuse the TensorRT wheel libraries.
+RUN apt-get update \
+    && trtexec_dir="$(mktemp -d)" \
+    && tensorrt_version="$(python -c 'from importlib.metadata import version; print(version("tensorrt-cu12"))')" \
+    && (cd "$trtexec_dir" && apt-get download "libnvinfer-bin=${tensorrt_version}-1+cuda12.9") \
+    && dpkg-deb -x "$trtexec_dir"/libnvinfer-bin_*.deb "$trtexec_dir/extracted" \
+    && install -m 0755 "$trtexec_dir/extracted/usr/src/tensorrt/bin/trtexec" /usr/local/bin/trtexec \
+    && rm -rf "$trtexec_dir" \
+    && trtexec --help >/dev/null \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /workspace
 CMD ["bash"]
 
@@ -97,17 +108,10 @@ RUN nvidia_devtools_repo=https://developer.download.nvidia.com/devtools/repos/ub
         'Signed-By: /etc/apt/keyrings/nvidia-devtools.gpg' \
         > /etc/apt/sources.list.d/nvidia-devtools.sources
 
-# Install Nsight Systems and unpack trtexec without its APT runtime dependencies.
+# Install Nsight Systems.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nsight-systems-cli \
-    && trtexec_dir="$(mktemp -d)" \
-    && tensorrt_version="$(python -c 'from importlib.metadata import version; print(version("tensorrt-cu12"))')" \
-    && (cd "$trtexec_dir" && apt-get download "libnvinfer-bin=${tensorrt_version}-1+cuda12.9") \
-    && dpkg-deb -x "$trtexec_dir"/libnvinfer-bin_*.deb "$trtexec_dir/extracted" \
-    && install -m 0755 "$trtexec_dir/extracted/usr/src/tensorrt/bin/trtexec" /usr/local/bin/trtexec \
-    && rm -rf "$trtexec_dir" \
     && nsys --version \
-    && trtexec --help >/dev/null \
     && rm -rf /var/lib/apt/lists/*
 
 # Install the GitHub and gRPC command-line clients.
