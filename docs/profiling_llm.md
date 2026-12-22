@@ -267,6 +267,33 @@ DCGM Exporter + Node Exporter / cAdvisor + 应用 Metrics → Prometheus → Gra
 
 > 在实际执行 CUDA 的容器/进程内启动 nsys，不要只 profile 压测客户端或纯 HTTP 网关。先执行无 Profiler 基线，再单独复现相同负载。以下是示例启动命令，按 `nsys profile --help` 和实际版本检查参数。
 
+#### Python NVTX 埋点
+
+两个 CUDA 版本的 `devel` 镜像均声明了 `nvtx` 依赖。若服务使用独立 Python 环境，请在该环境安装 `nvtx`。
+
+在实际提交 CUDA 工作的 vLLM Worker 中包住一次模型执行。以下是包装函数示例，`execute` 是原有的同步执行函数，两个标志由当前调度批次的实际工作决定。启用分块预填充时，同一步可能同时处理 prompt 和生成中的 token。
+
+```python
+import nvtx
+
+def run_step(execute, batch, *, has_prefill, has_decode):
+    if has_prefill and has_decode:
+        phase = "mixed"
+    elif has_prefill:
+        phase = "prefill"
+    elif has_decode:
+        phase = "decode"
+    else:
+        phase = "other"
+
+    with nvtx.annotate(phase, domain="llm"):
+        return execute(batch)
+```
+
+需在 Worker 的调用点接入该包装函数。若无法可靠区分阶段，统一用 `model_step` 标记原调用。一个范围可能覆盖多个请求，单请求 TTFT 和 ITL 仍以客户端测量为准。
+
+第 5.2 节的命令已启用 NVTX 采集。在 Nsight Systems 时间线上，沿范围内的 CUDA API 调用查看关联的 GPU Kernel。CUDA 异步执行时，CPU 上的范围宽度不能直接当作 GPU 耗时，无需为埋点添加全局同步。
+
 ### 5.2 采集命令（容器内服务端 + 独立压测客户端）
 
 1. 服务端（按选定 Case 恢复实际启动配置，并按实测模型 Ready 时间调整 delay）

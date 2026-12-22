@@ -336,6 +336,30 @@ DCGM Exporter + Node Exporter / cAdvisor + 应用 Metrics → Prometheus → Gra
 
 > 在实际执行 CUDA 的容器/进程内启动 nsys，不要只 profile 压测客户端或纯 HTTP 网关。先执行无 Profiler 基线，再单独复现相同负载。以下是示例启动命令，按 `nsys profile --help` 和实际版本检查参数。
 
+#### Python NVTX 埋点
+
+两个 CUDA 版本的 `devel` 镜像均声明了 `nvtx` 依赖。若服务使用独立 Python 环境，请在该环境安装 `nvtx`。
+
+在 GPU 后端的同步处理函数中标记各阶段。以下函数名代表业务代码，按实际接口替换。若队列由当前线程消费，可在取任务的阻塞调用外单独标记 `queue_wait`，它表示 Worker 等待任务的时间。不要让同一个范围跨线程或跨 `await`。
+
+```python
+import nvtx
+
+def infer(image_bytes):
+    with nvtx.annotate("decode", domain="cv"):
+        image = decode(image_bytes)
+    with nvtx.annotate("preprocess", domain="cv"):
+        inputs = preprocess(image)
+    with nvtx.annotate("predict", domain="cv"):
+        outputs = predict(inputs)
+    with nvtx.annotate("postprocess", domain="cv"):
+        return postprocess(outputs)
+```
+
+若直接调用封装了预处理和后处理的 YOLO `model.predict()`，可先标记整个调用为 `predict`。需要拆分时，在 Predictor 内部的对应步骤加标记，避免重复执行预处理或后处理。
+
+第 5.2 节的命令已启用 NVTX 采集。在 Nsight Systems 时间线上，沿范围内的 CUDA API 调用查看关联的 GPU Kernel。CUDA 异步执行时，CPU 上的范围宽度不能直接当作 GPU 耗时，无需为埋点添加全局同步。
+
 ### 5.2 采集命令（容器内服务端 + hey 客户端）
 
 1. 服务端（单 Worker 示例，按选定 Case 恢复实际启动配置，并按模型加载时间调整 delay）
@@ -357,7 +381,7 @@ hey -z 60s -c 16 -t 10 -m POST \
   http://GPU_SERVER:8000/predict 2>&1 | tee results/bench/client-01/nsys-load.log
 ```
 
-若启动时间超过 delay，增大 delay 后重试。FastAPI 若只是代理，改为 profile 后端推理进程。使用多 Worker 时核实目标进程树是否被采集。建议在代码中给 decode、preprocess、predict、postprocess、queue_wait 添加 NVTX 范围，保证同线程 push/pop 配对。
+若启动时间超过 delay，增大 delay 后重试。FastAPI 若只是代理，改为 profile 后端推理进程。使用多 Worker 时核实目标进程树是否被采集。
 
 将实际执行命令保存到 `scripts/`，在第 0 节引用。报告和客户端日志按来源归档。
 

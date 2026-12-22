@@ -16,6 +16,9 @@ tensorboard
 ray[tune]
 optuna
 
+# Profiling
+nvtx
+
 # Model export
 onnx==1.20.1
 onnxsim==0.6.4

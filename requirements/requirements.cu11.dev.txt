@@ -16,6 +16,9 @@ tensorboard
 ray[tune]
 optuna
 
+# Profiling
+nvtx
+
 # Model export. ORT 1.18 supports IR 10 and opset 21.
 onnx==1.16.2
 onnxsim
