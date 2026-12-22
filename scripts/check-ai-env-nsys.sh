@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-image=ai-env:cu12-devel
+CUDA="${CUDA:-12}"
+case "$CUDA" in
+    11|12) image="${IMAGE:-ai-env:cu$CUDA-devel}" ;;
+    *) printf 'Invalid CUDA %s. Use 11 or 12.\n' "$CUDA" >&2; exit 1 ;;
+esac
+echo "Image: $image"
 out=$(mktemp -d "$PWD/nsys-check.XXXXXXXX")
 echo "Results: $out"
 docker run --pull=never --rm -i --gpus "device=${GPU:-0}" -v "$out:/check" -w /check "$image" bash -s 2>&1 <<'CONTAINER' | tee "$out/run.log"
@@ -43,13 +48,19 @@ else
     echo 'export FAILED'
     failed=1
 fi
+reports=$(nsys stats --help-reports 2>&1)
 for report in cuda_gpu_kern_sum cuda_api_sum cuda_gpu_mem_time_sum; do
     case "$report" in
-        cuda_gpu_kern_sum) pattern=probe_add ;;
-        cuda_api_sum) pattern=cudaMemcpy ;;
-        cuda_gpu_mem_time_sum) pattern='memcpy|HtoD|DtoH' ;;
+        cuda_gpu_kern_sum) legacy=gpukernsum; pattern=probe_add ;;
+        cuda_api_sum) legacy=cudaapisum; pattern=cudaMemcpy ;;
+        cuda_gpu_mem_time_sum) legacy=gpumemtimesum; pattern='memcpy|HtoD|DtoH' ;;
     esac
-    if nsys stats --force-export=true --report "$report" --format csv trace.nsys-rep | tee "$report.csv" && grep -Ei '^[[:space:]"]*[0-9].*,.*('"$pattern"')' "$report.csv" >/dev/null; then
+    # Nsight Systems 2022.4 uses older report names. Keep CSV filenames stable.
+    name=$report
+    if [[ $reports != *"$report"* && $reports == *"$legacy"* ]]; then
+        name=$legacy
+    fi
+    if nsys stats --force-export=true --report "$name" --format csv trace.nsys-rep | tee "$report.csv" && grep -Ei '^[[:space:]"]*[0-9].*,.*('"$pattern"')' "$report.csv" >/dev/null; then
         echo "$report OK"
     else
         echo "$report FAILED"

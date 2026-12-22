@@ -314,12 +314,28 @@ nsys profile --trace=cuda,nvtx,osrt --sample=none --cpuctxsw=none \
 
 ### 5.3 统计与 Timeline
 
+在采集所用的容器中运行以下 Bash 命令。CUDA 11 镜像中的 Nsight Systems 2022.4 使用旧报告名。命令按当前 `nsys` 支持的名称选择报告，两个版本都统计 CUDA Kernel、CUDA API 和 GPU 内存操作耗时。
+
 ```bash
 REPORT=results/profiles/server-01/server.nsys-rep
-nsys stats --report cuda_gpu_kern_sum,cuda_api_sum,cuda_gpu_mem_time_sum "$REPORT" \
-  | tee results/profiles/server-01/nsys_stats.txt
+(
+  set -eo pipefail
+  reports=$(nsys stats --help-reports 2>&1)
+  report_name() {
+    if [[ $reports != *"$1"* && $reports == *"$2"* ]]; then
+      echo "$2"
+    else
+      echo "$1"
+    fi
+  }
+  kernels=$(report_name cuda_gpu_kern_sum gpukernsum)
+  apis=$(report_name cuda_api_sum cudaapisum)
+  memory=$(report_name cuda_gpu_mem_time_sum gpumemtimesum)
+  nsys stats --report "$kernels,$apis,$memory" "$REPORT" \
+    | tee results/profiles/server-01/nsys_stats.txt
+)
 # 可选：导出 SQLite 供进一步分析
-nsys export --type=sqlite "$REPORT"
+# nsys export --type=sqlite "$REPORT"
 ```
 
 在下表引用报告、统计文件或截图的来源与相对路径，并注明证据所对应的 Trace 片段、GPU、Stream 和 NVTX 范围。

@@ -86,6 +86,15 @@ docker exec ai-dev-cu11-gpu trtexec --help
 docker exec -i ai-dev-cu11-gpu python - --cuda 11.8 --gpu < "$AI_DEV_ENV/scripts/smoke.py"
 ```
 
+## Nsight Systems 验收
+
+在 GPU 宿主机上运行，默认使用本地 `ai-env:cu12-devel` 和 GPU 0。`IMAGE` 可覆盖按 `CUDA` 选择的镜像标签。每次运行会在当前目录创建独立的 `nsys-check.*` 目录，保存日志、Trace、SQLite 和 CSV 报告。
+
+```bash
+"$AI_DEV_ENV/scripts/check-ai-env-nsys.sh"
+CUDA=11 "$AI_DEV_ENV/scripts/check-ai-env-nsys.sh"
+```
+
 ## CUDA 12 软件栈与依赖
 
 | 组件 | 版本 |
