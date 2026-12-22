@@ -43,6 +43,14 @@ IMAGE=ai-env:cu12-devel-experiment NAME=my-project \
   "$AI_DEV_ENV/run-cpu.sh" -p 127.0.0.1:8000:8000
 ```
 
+GPU 容器默认使用 Docker 的 `bridge` 网络。在 Linux 上，如果容器需要通过 `127.0.0.1` 访问宿主机服务，可以在创建容器时启用主机网络。
+
+```bash
+GPU=0 NAME=ai-dev-host "$AI_DEV_ENV/run-gpu.sh" --network=host
+```
+
+主机网络模式下，容器和宿主机共用网络，Docker 会忽略 `-p` 端口映射。启动 JupyterLab 等服务前，请确认宿主机端口未被占用。多人共用服务器时，建议保留默认网络，按需用 `-p 127.0.0.1:8888:8888` 将容器服务映射到宿主机本地端口。
+
 需要采集 Nsight Systems 的 CPU 调用栈时，可根据宿主机 CPU 编号为 GPU 脚本传入 `--cpuset-cpus=4-7 --cap-add=SYS_ADMIN`。在容器内用 `nsys status --environment` 检查采样权限。采集报告可写到 `/workspace` 下的项目目录。
 
 ## CUDA 11 开发镜像
