@@ -8,6 +8,7 @@ set -euo pipefail
 nvidia-smi -L
 type -a nsys
 dpkg -l | grep -E "nsight|libdw" || true
+python -c 'import ctypes; ctypes.CDLL("libdw.so.1")'
 readlink -f "$(command -v nsys)"
 nsys --version
 cat > probe.cu <<'CUDA'

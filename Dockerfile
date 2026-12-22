@@ -78,6 +78,7 @@ RUN apt-get update \
         build-essential \
         curl \
         gdb \
+        libdw1t64 \
         git \
         gpg \
         vim \
@@ -94,6 +95,7 @@ RUN apt-get update \
         strace \
         binutils \
     && gdb --version \
+    && python -c 'import ctypes; ctypes.CDLL("libdw.so.1")' \
     && rm -rf /var/lib/apt/lists/*
 
 # Register the NVIDIA DevTools repository for Ubuntu 24.04.
