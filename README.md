@@ -53,7 +53,7 @@ CUDA=11 "$AI_DEV_ENV/build.sh"
 
 cd /path/to/project
 IMAGE=ai-env:cu11-devel NAME=ai-dev-cu11 "$AI_DEV_ENV/run-cpu.sh"
-docker exec -i ai-dev-cu11 python - --cuda 11.8 < "$AI_DEV_ENV/smoke.py"
+docker exec -i ai-dev-cu11 python - --cuda 11.8 < "$AI_DEV_ENV/scripts/smoke.py"
 ```
 
 | 组件 | 版本与来源 |
@@ -67,7 +67,7 @@ docker exec -i ai-dev-cu11 python - --cuda 11.8 < "$AI_DEV_ENV/smoke.py"
 | TensorRT 和 `trtexec` | 10.0.1（CUDA 11.8 APT 包版本为 `10.0.1.6-1+cuda11.8`） |
 | HTTP 服务 | `fastapi[standard]` |
 
-CUDA 11 的 `runtime` 阶段安装 `requirements.cu11.runtime.txt` 并注册 TensorRT 动态库，同时安装匹配的 `trtexec`。`devel` 阶段在已安装版本的约束下解析 `requirements.cu11.dev.txt`，并将带哈希的结果保存在 `/opt/pylock.ai-dev-env.toml`。开发镜像沿用 CUDA 12 的通用 Linux 调试工具、`gh`、`grpcurl`、Node.js 和编码 CLI，并使用 NVIDIA 为 CUDA 11.8 打包的 Nsight Systems 2022.4.2。
+CUDA 11 的 `runtime` 阶段安装 `requirements/requirements.cu11.runtime.txt` 并注册 TensorRT 动态库，同时安装匹配的 `trtexec`。`devel` 阶段在已安装版本的约束下解析 `requirements/requirements.cu11.dev.txt`，并将带哈希的结果保存在 `/opt/pylock.ai-dev-env.toml`。开发镜像沿用 CUDA 12 的通用 Linux 调试工具、`gh`、`grpcurl`、Node.js 和编码 CLI，并使用 NVIDIA 为 CUDA 11.8 打包的 Nsight Systems 2022.4.2。
 
 GPU 验收需要 Linux amd64 NVIDIA 主机、NVIDIA Container Toolkit，以及满足 CUDA 11.8 和 TensorRT 10.0.1 要求的驱动和 GPU。以下检查分别用 ORT 的 CUDA 和 TensorRT 执行 `Relu`，另外执行 PyTorch CUDA 张量运算。ORT 检查禁用 CPU 回退并确认输出位于 CUDA 设备。
 
@@ -75,7 +75,7 @@ GPU 验收需要 Linux amd64 NVIDIA 主机、NVIDIA Container Toolkit，以及�
 IMAGE=ai-env:cu11-devel NAME=ai-dev-cu11-gpu GPU=0 "$AI_DEV_ENV/run-gpu.sh"
 docker exec ai-dev-cu11-gpu nvidia-smi
 docker exec ai-dev-cu11-gpu trtexec --help
-docker exec -i ai-dev-cu11-gpu python - --cuda 11.8 --gpu < "$AI_DEV_ENV/smoke.py"
+docker exec -i ai-dev-cu11-gpu python - --cuda 11.8 --gpu < "$AI_DEV_ENV/scripts/smoke.py"
 ```
 
 ## CUDA 12 软件栈与依赖
@@ -95,10 +95,16 @@ docker exec -i ai-dev-cu11-gpu python - --cuda 11.8 --gpu < "$AI_DEV_ENV/smoke.p
 
 两个 Dockerfile 使用相同的阶段和检查顺序。CUDA 12 使用同一验收脚本，将 `--cuda` 设为 `12.9`。
 
-`requirements.runtime.txt` 固定推理、CUDA 和图像处理依赖的版本，TensorRT 的官方 wheel 使用直链。HTTP 服务使用 `fastapi[standard]`，由 FastAPI 的可选依赖组引入 Uvicorn、表单解析和 HTTP 客户端。配置、校验和日志的直接依赖允许在当前小版本内更新，uv 会根据上游约束安装间接依赖并检查兼容性。修改依赖后，对两个镜像重新构建和验收。两个 CUDA 版本都在 `runtime` 阶段从匹配 TensorRT 版本的 `libnvinfer-bin` 包中仅提取 `trtexec`，复用 wheel 提供的动态库。`devel` 直接继承该工具。
+`requirements/requirements.runtime.txt` 固定推理、CUDA 和图像处理依赖的版本，TensorRT 的官方 wheel 使用直链。HTTP 服务使用 `fastapi[standard]`，由 FastAPI 的可选依赖组引入 Uvicorn、表单解析和 HTTP 客户端。配置、校验和日志的直接依赖允许在当前小版本内更新，uv 会根据上游约束安装间接依赖并检查兼容性。修改依赖后，对两个镜像重新构建和验收。两个 CUDA 版本都在 `runtime` 阶段从匹配 TensorRT 版本的 `libnvinfer-bin` 包中仅提取 `trtexec`，复用 wheel 提供的动态库。`devel` 直接继承该工具。
 
-`requirements.dev.txt` 按训练、导出、测试等用途声明 `devel` 新增的依赖。Dockerfile 以已安装的运行版本为约束，沿用固定的时间截止点解析开发依赖，将带哈希的解析结果写入开发镜像的 `/opt/pylock.ai-dev-env.toml`。Ubuntu APT 和未固定版本的 npm 工具由各自的软件源解析。
+`requirements/requirements.dev.txt` 按训练、导出、测试等用途声明 `devel` 新增的依赖。Dockerfile 以已安装的运行版本为约束，沿用固定的时间截止点解析开发依赖，将带哈希的解析结果写入开发镜像的 `/opt/pylock.ai-dev-env.toml`。Ubuntu APT 和未固定版本的 npm 工具由各自的软件源解析。
 
 业务仓库自行管理源码、项目依赖和锁文件。镜像 Python 环境位于 `/opt/venv`，开发镜像设置了 `UV_NO_SYNC=1`。需要向镜像环境添加项目包时，可以在容器内执行项目的安装命令。需要运行 `uv sync` 并保留镜像里的工具时，使用 `UV_PROJECT_ENVIRONMENT=/workspace/.venv uv sync` 创建项目自己的环境。
 
 保存经过验证的镜像时，可用 `IMAGE` 指定版本标签，记录对应 Git 提交和软件栈。生产部署可使用已验收镜像的 digest。
+
+## 目录
+
+- `requirements/` 存放两个 CUDA 版本的开发和推理依赖。
+- `scripts/` 包含[环境检查](scripts/smoke.py) 和 [Nsight Systems 验证](scripts/check-ai-env-nsys.sh)。
+- `docs/` 提供 [计算机视觉](docs/profiling_cv.md) 和 [大语言模型](docs/profiling_llm.md) 性能分析示例。

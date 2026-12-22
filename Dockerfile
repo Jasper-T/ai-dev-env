@@ -21,7 +21,7 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
 
 WORKDIR /opt/ai-dev-env
 
-COPY requirements.runtime.txt ./
+COPY requirements/requirements.runtime.txt ./
 ARG PYTHON_LOCK_CUTOFF=2026-12-07T00:00:00Z
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv python install 3.12 \
@@ -135,7 +135,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     && grpcurl -version \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.dev.txt ./
+COPY requirements/requirements.dev.txt ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip list --format freeze > /tmp/runtime-constraints.txt \
     && uv pip compile --python "$VIRTUAL_ENV/bin/python" --torch-backend cu129 \
@@ -161,7 +161,7 @@ from grpc_tools import protoc
 from ultralytics import YOLO
 PYTHON
 
-RUN --mount=type=bind,source=smoke.py,target=/tmp/smoke.py \
+RUN --mount=type=bind,source=scripts/smoke.py,target=/tmp/smoke.py \
     python /tmp/smoke.py --cuda 12.9 && nvcc --version
 
 # Keep coding CLI updates independent of the GPU dependency layers.
