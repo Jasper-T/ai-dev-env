@@ -171,6 +171,18 @@ CUDA 12.9 的 `devel` 镜像为 root 用户预装了 NVIDIA 随包提供的 `nsi
 
 只处理可信的本项目 Linux amd64 镜像。脚本依赖两个 Dockerfile 中的阶段边界和配置，无法处理 `docker export` 导出的文件系统或丢失构建历史的镜像。提取时分两遍读取源数据，配置和层清单保存在内存中，镜像数据通过管道进入 `docker image load`。Docker 自身仍需要导入空间。导入后核对层摘要、环境变量、工作目录和启动配置，重建的镜像 ID 可能与原始 runtime 不同。
 
+## 配置 OpenCode
+
+在需要使用 OpenCode 的 Linux 环境中，先设置并导出 `OPENAI_BASE_URL` 和 `OPENAI_API_KEY`，再从仓库根目录运行以下命令。请使用可信的 HTTPS 接口，脚本会携带密钥请求该地址下的 `/models`。
+
+```bash
+bash scripts/set-api.sh
+```
+
+脚本将模型合并到 `internal` 提供方，保留已有模型设置和默认模型。它根据现有配置选择 `provider` 或 `providers` 字段。新配置默认使用 `providers`，需要 `provider` 时可用 `OPENCODE_MAJOR=1 bash scripts/set-api.sh`。
+
+配置目录为 `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`。脚本只解析严格 JSON，包括扩展名为 `.jsonc` 的文件。**密钥以明文写入配置，更新前的备份也可能含有密钥。** 脚本将两者的权限设为 `600`，请勿共享或提交这些文件。
+
 ## 目录
 
 - `requirements/` 存放两个 CUDA 版本的开发和推理依赖。
