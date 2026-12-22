@@ -101,6 +101,8 @@ docker exec -i ai-dev-cu11-gpu python - --cuda 11.8 --gpu < "$AI_DEV_ENV/scripts
 
 `devel` 还包含 gdb、Nsight Systems、`gh`、gRPC Python 工具、JupyterLab、训练和模型导出工具，以及 Claude Code、OpenCode 和 Codex 的 CLI。各账号、凭据及用户配置在使用端单独管理。
 
+CUDA 12.9 的 `devel` 镜像为 root 用户预装了 NVIDIA 随包提供的 `nsight-systems` Skill。Codex 的 `/root/.agents/skills/nsight-systems` 和 Claude Code 的 `/root/.claude/skills/nsight-systems` 都是直接指向 NVIDIA 安装目录下该 Skill 的软链接。挂载宿主机配置目录时，请避免覆盖这两个路径。
+
 两个 Dockerfile 使用相同的阶段和检查顺序。CUDA 12 使用同一验收脚本，将 `--cuda` 设为 `12.9`。
 
 `requirements/requirements.runtime.txt` 固定推理、CUDA 和图像处理依赖的版本，TensorRT 的官方 wheel 使用直链。HTTP 服务使用 `fastapi[standard]`，由 FastAPI 的可选依赖组引入 Uvicorn、表单解析和 HTTP 客户端。配置、校验和日志的直接依赖允许在当前小版本内更新，uv 会根据上游约束安装间接依赖并检查兼容性。修改依赖后，对两个镜像重新构建和验收。两个 CUDA 版本都在 `runtime` 阶段从匹配 TensorRT 版本的 `libnvinfer-bin` 包中仅提取 `trtexec`，复用 wheel 提供的动态库。`devel` 直接继承该工具。

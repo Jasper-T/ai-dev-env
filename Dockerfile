@@ -108,10 +108,17 @@ RUN nvidia_devtools_repo=https://developer.download.nvidia.com/devtools/repos/ub
         'Signed-By: /etc/apt/keyrings/nvidia-devtools.gpg' \
         > /etc/apt/sources.list.d/nvidia-devtools.sources
 
-# Install Nsight Systems.
+# Install Nsight Systems and share its bundled skill with Codex and Claude Code.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nsight-systems-cli \
     && nsys --version \
+    && set -- /opt/nvidia/nsight-systems-cli/*/skills/nsight-systems \
+    && test "$#" -eq 1 && test -s "$1/SKILL.md" \
+    && mkdir -p /root/.agents/skills /root/.claude/skills \
+    && ln -s "$1" /root/.agents/skills/nsight-systems \
+    && ln -s "$1" /root/.claude/skills/nsight-systems \
+    && test -s /root/.agents/skills/nsight-systems/SKILL.md \
+    && test -s /root/.claude/skills/nsight-systems/SKILL.md \
     && rm -rf /var/lib/apt/lists/*
 
 # Install the GitHub and gRPC command-line clients.
