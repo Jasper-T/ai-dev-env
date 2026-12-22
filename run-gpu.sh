@@ -19,15 +19,6 @@ else
     exit 1
 fi
 
-tensorrt_lib_dir=/opt/venv/lib/python3.12/site-packages/tensorrt_libs
-image_library_path="$(docker image inspect \
-    --format '{{range .Config.Env}}{{if eq (index (split . "=") 0) "LD_LIBRARY_PATH"}}{{println .}}{{end}}{{end}}' \
-    "$IMAGE")"
-image_library_path="${image_library_path#LD_LIBRARY_PATH=}"
-if [[ ":$image_library_path:" != *":$tensorrt_lib_dir:"* ]]; then
-    image_library_path="${image_library_path:+$image_library_path:}$tensorrt_lib_dir"
-fi
-
 exec docker run -d \
     --platform linux/amd64 \
     --name "$NAME" \
@@ -38,7 +29,6 @@ exec docker run -d \
     --gpus "$GPU_REQUEST" \
     --shm-size "$SHM_SIZE" \
     -e TZ="$TZ" \
-    -e "LD_LIBRARY_PATH=$image_library_path" \
     -v "$WORKSPACE:/workspace" \
     -w /workspace \
     "$@" \
