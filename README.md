@@ -111,8 +111,57 @@ docker exec -i ai-dev-cu11-gpu python - --cuda 11.8 --gpu < "$AI_DEV_ENV/scripts
 
 保存经过验证的镜像时，可用 `IMAGE` 指定版本标签，记录对应 Git 提交和软件栈。生产部署可使用已验收镜像的 digest。
 
+## 离线提取 runtime
+
+[extract-runtime.py](scripts/extract-runtime.py) 从本地 devel 镜像或 `docker save` 归档提取 runtime，直接导入本机 Docker，不生成新的 tar 文件。脚本仅使用 Python 3 标准库（建议 3.8 或更高版本），无需联网或启动容器。
+
+以下命令在仓库根目录执行。部署到服务器时只需复制这一个脚本，在脚本所在目录用 `python3 extract-runtime.py` 替换下例中的 `./scripts/extract-runtime.py`。如需指定解释器，直接用其路径替换 `python3`。
+
+### 从本地镜像提取
+
+按需选择一条命令。原镜像入口的镜像名仍作为位置参数传入。
+
+```bash
+# 默认从 ai-env:cu12-devel 提取 ai-env:cu12-runtime
+./scripts/extract-runtime.py
+
+# 从 ai-env:cu11-devel 提取 ai-env:cu11-runtime
+./scripts/extract-runtime.py --cuda 11
+
+# 指定源镜像和目标标签
+./scripts/extract-runtime.py my-env:devel -t my-env:runtime
+```
+
+### 从 tar 文件提取
+
+原 tar 入口的文件路径现在需加 `--tar`，不能同时传入镜像名。无需预先加载 devel 镜像。
+
+```bash
+# 先检查版本、分层和目标名称，这一步无需 Docker
+./scripts/extract-runtime.py --tar /data/devel.tar --dry-run
+
+# 确认后导入本机 Docker
+./scripts/extract-runtime.py --tar /data/devel.tar
+```
+
+### 参数与默认值
+
+运行 `./scripts/extract-runtime.py --help` 查看用法。命令行参数优先于对应的环境变量。
+
+| 参数 | 环境变量 | 作用 |
+| --- | --- | --- |
+| `image` | `IMAGE` | 指定本地源镜像。两者都未设置时按 CUDA 版本选择，默认使用 `ai-env:cu12-devel`。 |
+| `--tar FILE` | 无 | 读取单镜像归档，忽略 `IMAGE`。 |
+| `--cuda 11` 或 `--cuda 12` | `CUDA` | 校验源镜像的 `CUDA_VERSION`。未指定时自动识别。 |
+| `-t` 或 `--target` | `TARGET` | 指定 `repo:tag`。默认生成 `ai-env:cu11-runtime` 或 `ai-env:cu12-runtime`。 |
+| `--dry-run` | `DRY_RUN=1` | 仅检查版本和分层，显示目标名称，不检查目标是否存在，也不导入。 |
+
+正式导入时若目标标签已存在，脚本会停止。可用 `-t` 指定新标签。
+
+只处理可信的本项目 Linux amd64 镜像。脚本依赖两个 Dockerfile 中的阶段边界和配置，无法处理 `docker export` 导出的文件系统或丢失构建历史的镜像。提取时分两遍读取源数据，配置和层清单保存在内存中，镜像数据通过管道进入 `docker image load`。Docker 自身仍需要导入空间。导入后核对层摘要、环境变量、工作目录和启动配置，重建的镜像 ID 可能与原始 runtime 不同。
+
 ## 目录
 
 - `requirements/` 存放两个 CUDA 版本的开发和推理依赖。
-- `scripts/` 包含[环境检查](scripts/smoke.py) 和 [Nsight Systems 验证](scripts/check-ai-env-nsys.sh)。
+- `scripts/` 包含离线镜像提取工具、[环境检查](scripts/smoke.py) 和 [Nsight Systems 验证](scripts/check-ai-env-nsys.sh)。
 - `docs/` 提供 [计算机视觉](docs/profiling_cv.md) 和 [大语言模型](docs/profiling_llm.md) 性能分析示例。
